@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>اللوحة التفاعلية: الخلية والحياة</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: #f0fdf4;
+            color: #166534;
+        }
+        .cell-part {
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .cell-part:hover {
+            filter: brightness(1.2);
+            transform: scale(1.05);
+        }
+        .glow {
+            filter: drop-shadow(0 0 10px #4ade80);
+        }
+        .drop-zone {
+            border: 2px dashed #4ade80;
+            background: rgba(255,255,255,0.5);
+            min-height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+        }
+        .draggable {
+            cursor: grab;
+            touch-action: none;
+        }
+        .draggable:active {
+            cursor: grabbing;
+        }
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-5px); }
+            100% { transform: translateY(0px); }
+        }
+        .floating {
+            animation: float 3s ease-in-out infinite;
+        }
+        .nav-tab.active {
+            background-color: #166534;
+            color: white;
+        }
+    </style>
+</head>
+<body class="min-h-screen pb-20">
+
+    <!-- Header -->
+    <header class="bg-green-700 text-white p-6 shadow-lg text-center">
+        <h1 class="text-3xl font-bold">🧬 الخلية والحياة: رحلة استكشافية</h1>
+        <p class="mt-2 opacity-90">تعلم، تفاعل، واختبر معلوماتك</p>
+    </header>
+
+    <!-- Navigation -->
+    <nav class="flex overflow-x-auto bg-white shadow-sm sticky top-0 z-50 no-scrollbar">
+        <button onclick="showSection('explorer')" class="nav-tab active flex-shrink-0 px-6 py-4 font-bold border-b-2">1. المستكشف</button>
+        <button onclick="showSection('true-false')" class="nav-tab flex-shrink-0 px-6 py-4 font-bold border-b-2">2. صح أم خطأ</button>
+        <button onclick="showSection('drag-drop')" class="nav-tab flex-shrink-0 px-6 py-4 font-bold border-b-2">3. اسحب وأفلت</button>
+        <button onclick="showSection('quiz')" class="nav-tab flex-shrink-0 px-6 py-4 font-bold border-b-2">4. اختبر نفسك</button>
+        <button onclick="showSection('challenge')" class="nav-tab flex-shrink-0 px-6 py-4 font-bold border-b-2">5. التحدي</button>
+    </nav>
+
+    <main class="container mx-auto p-4 max-w-4xl">
+        
+        <!-- Section 1: Explorer -->
+        <section id="explorer" class="section-content bg-white p-6 rounded-2xl shadow-md">
+            <h2 class="text-2xl font-bold mb-4 text-green-800">🔬 استكشف عضيات الخلية</h2>
+            <p class="mb-6">انقر على أجزاء الخلية لتتعرف على وظائفها:</p>
+            
+            <div class="flex flex-col md:flex-row items-center gap-8">
+                <div class="relative w-full max-w-md">
+                    <!-- Simple SVG Cell -->
+                    <svg viewBox="0 0 200 200" class="w-full h-auto">
+                        <!-- Cell Membrane -->
+                        <circle cx="100" cy="100" r="90" fill="#e2f3e5" stroke="#166534" stroke-width="4" class="cell-part" onclick="showInfo('membrane')" />
+                        <!-- Cytoplasm -->
+                        <circle cx="100" cy="100" r="80" fill="#f8fafc" opacity="0.5" pointer-events="none" />
+                        <!-- Nucleus -->
+                        <circle id="nucleus-svg" cx="100" cy="100" r="30" fill="#3b82f6" class="cell-part" onclick="showInfo('nucleus')" />
+                        <!-- Mitochondria -->
+                        <ellipse cx="60" cy="60" rx="15" ry="8" fill="#ef4444" transform="rotate(-30 60 60)" class="cell-part floating" onclick="showInfo('mito')" />
+                        <ellipse cx="140" cy="140" rx="15" ry="8" fill="#ef4444" transform="rotate(45 140 140)" class="cell-part floating" onclick="showInfo('mito')" />
+                    </svg>
+                </div>
+                
+                <div id="info-box" class="flex-1 bg-green-50 p-6 rounded-xl border-2 border-green-200 min-h-[150px] flex items-center justify-center text-center">
+                    <p class="text-lg italic text-green-700">اضغط على أي جزء من الخلية لتعرف وظيفته!</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 2: True/False -->
+        <section id="true-false" class="section-content hidden bg-white p-6 rounded-2xl shadow-md">
+            <h2 class="text-2xl font-bold mb-6 text-green-800">✅ صح أم خطأ</h2>
+            <div id="tf-container" class="space-y-6">
+                <!-- Question will be injected here -->
+            </div>
+        </section>
+
+        <!-- Section 3: Drag & Drop -->
+        <section id="drag-drop" class="section-content hidden bg-white p-6 rounded-2xl shadow-md">
+            <h2 class="text-2xl font-bold mb-4 text-green-800">🎯 اسحب وأفلت</h2>
+            <p class="mb-4">ضع أسماء العضيات في مكانها الصحيح:</p>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+                <div class="flex flex-wrap gap-2" id="drag-items">
+                    <div draggable="true" ondragstart="drag(event)" id="drag-nucleus" class="draggable bg-blue-500 text-white px-4 py-2 rounded shadow">النواة</div>
+                    <div draggable="true" ondragstart="drag(event)" id="drag-mito" class="draggable bg-red-500 text-white px-4 py-2 rounded shadow">الميتوكوندريا</div>
+                    <div draggable="true" ondragstart="drag(event)" id="drag-membrane" class="draggable bg-green-600 text-white px-4 py-2 rounded shadow">الغشاء الخلوي</div>
+                </div>
+                
+                <div class="space-y-4">
+                    <div class="flex items-center gap-2">
+                        <span>مركز التحكم:</span>
+                        <div id="drop-nucleus" ondrop="drop(event, 'drag-nucleus')" ondragover="allowDrop(event)" class="drop-zone w-40"></div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span>مصنع الطاقة:</span>
+                        <div id="drop-mito" ondrop="drop(event, 'drag-mito')" ondragover="allowDrop(event)" class="drop-zone w-40"></div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span>حارس الخلية:</span>
+                        <div id="drop-membrane" ondrop="drop(event, 'drag-membrane')" ondragover="allowDrop(event)" class="drop-zone w-40"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 4: Quiz -->
+        <section id="quiz" class="section-content hidden bg-white p-6 rounded-2xl shadow-md">
+            <h2 class="text-2xl font-bold mb-6 text-green-800">📝 اختر الإجابة الصحيحة</h2>
+            <div id="quiz-container" class="space-y-4"></div>
+        </section>
+
+        <!-- Section 5: Challenge -->
+        <section id="challenge" class="section-content hidden bg-white p-6 rounded-2xl shadow-md">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold text-green-800">⚡ التحدي السريع</h2>
+                <div id="timer" class="text-2xl font-mono font-bold text-red-600 bg-red-50 px-4 py-1 rounded-full">00:30</div>
+            </div>
+            
+            <div id="challenge-content" class="text-center">
+                <p class="text-xl mb-6">هل أنت مستعد لبدء تحدي الـ 30 ثانية؟</p>
+                <button onclick="startChallenge()" class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-3 px-8 rounded-xl text-lg transition shadow-lg">ابدأ الآن!</button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Feedback Modal -->
+    <div id="feedback-overlay" class="fixed inset-0 bg-black bg-opacity-50 hidden z-[100] flex items-center justify-center p-4">
+        <div id="feedback-card" class="bg-white p-8 rounded-2xl shadow-2xl text-center max-w-sm w-full">
+            <div id="feedback-icon" class="text-6xl mb-4"></div>
+            <h3 id="feedback-title" class="text-2xl font-bold mb-2"></h3>
+            <p id="feedback-msg" class="text-gray-600 mb-6"></p>
+            <button onclick="closeFeedback()" class="w-full bg-green-600 text-white py-2 rounded-lg font-bold">متابعة</button>
+        </div>
+    </div>
+
+    <script>
+        // Data
+        const cellInfo = {
+            nucleus: { title: "النواة 🔵", body: "هي مركز التحكم في الخلية، وتحتوي على المادة الوراثية (DNA)." },
+            membrane: { title: "الغشاء الخلوي 🟢", body: "غلاف رقيق يحيط بالخلية، يحميها ويتحكم في المواد التي تدخل وتخرج منها." },
+            mito: { title: "الميتوكوندريا 🔴", body: "هي مصنع الطاقة في الخلية، حيث يتم حرق الغذاء لإنتاج الطاقة اللازمة للعمليات الحيوية." }
+        };
+
+        const tfQuestions = [
+            { text: "الخلية هي أصغر وحدة في الكائن الحي.", answer: true },
+            { text: "الميتوكوندريا تصنع الغذاء للنبات.", answer: false },
+            { text: "النواة تتحكم في أنشطة الخلية.", answer: true },
+            { text: "جميع الخلايا لها نفس الشكل.", answer: false }
+        ];
+
+        const quizQuestions = [
+            { q: "ما العضية المسؤولة عن التحكم في الخلية؟", a: ["الميتوكوندريا", "النواة", "السيتوبلازم", "الجدار الخلوي"], correct: 1 }
+        ];
+
+        // UI State
+        let currentTFIndex = 0;
+        let timerInterval;
+
+        // Navigation
+        function showSection(sectionId) {
+            document.querySelectorAll('.section-content').forEach(s => s.classList.add('hidden'));
+            document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+            
+            document.getElementById(sectionId).classList.remove('hidden');
+            event.target.classList.add('active');
+            
+            if (sectionId === 'true-false') initTF();
+            if (sectionId === 'quiz') initQuiz();
+        }
+
+        // Section 1 Logic
+        function showInfo(id) {
+            const info = cellInfo[id];
+            const box = document.getElementById('info-box');
+            box.innerHTML = `<div class="animate-fade-in">
+                <h3 class="font-bold text-xl text-green-800 mb-2">${info.title}</h3>
+                <p class="text-gray-700">${info.body}</p>
+            </div>`;
+            
+            // Visual feedback on SVG
+            if (id === 'nucleus') {
+                const n = document.getElementById('nucleus-svg');
+                n.classList.add('glow');
+                setTimeout(() => n.classList.remove('glow'), 1000);
+            }
+        }
+
+        // Section 2 Logic
+        function initTF() {
+            const container = document.getElementById('tf-container');
+            if (currentTFIndex >= tfQuestions.length) {
+                container.innerHTML = `<div class="text-center p-8 bg-green-50 rounded-xl">
+                    <h3 class="text-2xl font-bold mb-2">أحسنت!</h3>
+                    <p>لقد أتممت جميع أسئلة صح أم خطأ.</p>
+                    <button onclick="currentTFIndex=0; initTF()" class="mt-4 text-green-600 underline">إعادة المحاولة</button>
+                </div>`;
+                return;
+            }
+            
+            const q = tfQuestions[currentTFIndex];
+            container.innerHTML = `
+                <div class="bg-gray-50 p-8 rounded-xl text-center border-2 border-dashed border-gray-200">
+                    <p class="text-2xl mb-8">${q.text}</p>
+                    <div class="flex justify-center gap-6">
+                        <button onclick="checkTF(true)" class="bg-green-500 hover:bg-green-600 text-white px-8 py-3 rounded-xl font-bold text-xl shadow-md transition">صح ✔️</button>
+                        <button onclick="checkTF(false)" class="bg-red-500 hover:bg-red-600 text-white px-8 py-3 rounded-xl font-bold text-xl shadow-md transition">خطأ ❌</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function checkTF(userAnswer) {
+            const q = tfQuestions[currentTFIndex];
+            if (userAnswer === q.answer) {
+                showFeedback("إجابة صحيحة!", "ممتاز، أنت مبدع!", "✅", "green");
+                currentTFIndex++;
+                setTimeout(initTF, 1500);
+            } else {
+                showFeedback("إجابة خاطئة", "حاول مرة أخرى يا بطل.", "❌", "red");
+            }
+        }
+
+        // Section 3 Logic (Drag & Drop)
+        function allowDrop(ev) {
+            ev.preventDefault();
+        }
+
+        function drag(ev) {
+            ev.dataTransfer.setData("text", ev.target.id);
+        }
+
+        function drop(ev, correctId) {
+            ev.preventDefault();
+            const data = ev.dataTransfer.getData("text");
+            if (data === correctId) {
+                const el = document.getElementById(data);
+                ev.target.innerHTML = "";
+                ev.target.appendChild(el);
+                ev.target.style.borderStyle = "solid";
+                ev.target.style.backgroundColor = "#dcfce7";
+                el.classList.remove('bg-blue-500', 'bg-red-500', 'bg-green-600');
+                el.classList.add('bg-green-100', 'text-green-800', 'w-full', 'text-center');
+                showFeedback("رائع!", "لقد وضعت العضية في مكانها الصحيح.", "🌟", "green");
+            } else {
+                showFeedback("حاول مجدداً", "هذا ليس المكان الصحيح لهذا المسمى.", "⚠️", "yellow");
+            }
+        }
+
+        // Section 4 Logic
+        function initQuiz() {
+            const container = document.getElementById('quiz-container');
+            const q = quizQuestions[0];
+            container.innerHTML = `
+                <div class="bg-green-50 p-6 rounded-xl">
+                    <p class="text-xl font-bold mb-4">${q.q}</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        ${q.a.map((option, idx) => `
+                            <button onclick="checkQuiz(${idx})" class="text-right p-4 bg-white border-2 border-green-100 rounded-lg hover:border-green-500 hover:bg-green-50 transition">
+                                ${idx + 1}. ${option}
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function checkQuiz(idx) {
+            if (idx === quizQuestions[0].correct) {
+                showFeedback("رائع!", "إجابة دقيقة جداً.", "🏆", "green");
+            } else {
+                showFeedback("ليس تماماً", "النواة هي المسؤولة عن التحكم.", "💡", "blue");
+            }
+        }
+
+        // Section 5 Logic (Challenge)
+        function startChallenge() {
+            const content = document.getElementById('challenge-content');
+            content.innerHTML = `
+                <div class="space-y-6">
+                    <p class="text-xl">أكمل الفراغ:</p>
+                    <div class="bg-gray-100 p-8 rounded-xl text-2xl font-bold">
+                        " ______ هي مركز التحكم في الخلية. "
+                    </div>
+                    <input type="text" id="challenge-input" placeholder="اكتب الإجابة هنا..." class="w-full p-4 text-center text-xl rounded-xl border-2 border-green-300 outline-none focus:border-green-600">
+                    <button onclick="checkChallenge()" class="w-full bg-green-600 text-white py-3 rounded-xl font-bold text-lg">تحقق</button>
+                </div>
+            `;
+            
+            let timeLeft = 30;
+            const timerEl = document.getElementById('timer');
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                timerEl.innerText = `00:${timeLeft < 10 ? '0' + timeLeft : timeLeft}`;
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    showFeedback("انتهى الوقت!", "حاول أن تكون أسرع في المرة القادمة.", "⏰", "red");
+                    resetChallenge();
+                }
+            }, 1000);
+        }
+
+        function checkChallenge() {
+            const val = document.getElementById('challenge-input').value.trim();
+            if (val === "النواة") {
+                clearInterval(timerInterval);
+                showFeedback("تحدي ناجح!", "أنت خبير في علم الأحياء!", "🚀", "green");
+                resetChallenge();
+            } else {
+                showFeedback("خطأ", "فكر مجدداً في مركز القيادة.", "🤔", "yellow");
+            }
+        }
+
+        function resetChallenge() {
+            document.getElementById('challenge-content').innerHTML = `
+                <p class="text-xl mb-6">هل تريد تجربة التحدي مرة أخرى؟</p>
+                <button onclick="startChallenge()" class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-3 px-8 rounded-xl text-lg transition shadow-lg">ابدأ الآن!</button>
+            `;
+            document.getElementById('timer').innerText = "00:30";
+        }
+
+        // Feedback Helpers
+        function showFeedback(title, msg, icon, color) {
+            const overlay = document.getElementById('feedback-overlay');
+            document.getElementById('feedback-title').innerText = title;
+            document.getElementById('feedback-msg').innerText = msg;
+            document.getElementById('feedback-icon').innerText = icon;
+            
+            const card = document.getElementById('feedback-card');
+            card.className = "bg-white p-8 rounded-2xl shadow-2xl text-center max-w-sm w-full border-t-8 " + 
+                            (color === 'green' ? 'border-green-500' : (color === 'red' ? 'border-red-500' : 'border-blue-500'));
+            
+            overlay.classList.remove('hidden');
+        }
+
+        function closeFeedback() {
+            document.getElementById('feedback-overlay').classList.add('hidden');
+        }
+
+        // Auto-init first section
+        window.onload = () => {
+            showSection('explorer');
+        };
+    </script>
+</body>
+</html>
